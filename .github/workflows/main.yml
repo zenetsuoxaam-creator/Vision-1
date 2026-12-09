@@ -13,6 +13,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Unzip project archive
+        run: |
+          if [ -f "VISION_AI_HYBRID_ONLINE_OFFLINE_SHORTS_ALL_logo.zip" ]; then
+            unzip -q -o "VISION_AI_HYBRID_ONLINE_OFFLINE_SHORTS_ALL_logo.zip"
+          else
+            ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              unzip -q -o "$ZIP_FILE"
+            fi
+          fi
+          ls -la
+
       - name: Locate project directory
         id: locate
         run: |
@@ -25,7 +37,7 @@ jobs:
           done
 
           if [ -z "$PROJECT_DIR" ]; then
-            FOUND_GRADLE=$(find . -maxdepth 3 -name "build.gradle.kts" -o -name "build.gradle" | head -n 1)
+            FOUND_GRADLE=$(find . -maxdepth 4 -name "build.gradle.kts" -o -name "build.gradle" | head -n 1)
             if [ -n "$FOUND_GRADLE" ]; then
               PARENT_DIR=$(dirname "$FOUND_GRADLE")
               if [ "$(basename "$PARENT_DIR")" = "app" ]; then
@@ -37,8 +49,8 @@ jobs:
           fi
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "Android project folder not found! Repository contents:"
-            ls -la
+            echo "Android project folder not found after unzip!"
+            find . -maxdepth 3
             exit 1
           fi
 
@@ -54,7 +66,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: "platform-tools"
+          packages: "platform-tools;platforms;android-34;build-tools;34.0.0"
 
       - name: Set app name to VISION
         working-directory: ${{ steps.locate.outputs.project_dir }}
@@ -90,7 +102,7 @@ jobs:
             chmod +x ./gradlew
             ./gradlew assembleDebug --stacktrace
           else
-            gradle assembleDebug --stacktrace
+            gradle assembleDebug --stacktrace --no-daemon
           fi
 
       - name: Upload APK Artifact
@@ -98,3 +110,4 @@ jobs:
         with:
           name: VISION-debug-apk
           path: "**/app/build/outputs/apk/debug/*.apk"
+          if-no-files-found: warn
