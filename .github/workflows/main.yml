@@ -1,0 +1,67 @@
+name: Build VISION Android APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vision ai asistant
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set app name to VISION
+        run: |
+          python3 - << 'EOF'
+          import os, xml.etree.ElementTree as ET
+
+          res_values = "app/src/main/res/values"
+          os.makedirs(res_values, exist_ok=True)
+          strings_path = os.path.join(res_values, "strings.xml")
+
+          if os.path.exists(strings_path):
+              tree = ET.parse(strings_path)
+              root = tree.getroot()
+              found = False
+              for elem in root.findall("string"):
+                  if elem.attrib.get("name") == "app_name":
+                      elem.text = "VISION"
+                      found = True
+              if not found:
+                  elem = ET.SubElement(root, "string", name="app_name")
+                  elem.text = "VISION"
+              tree.write(strings_path, encoding="utf-8", xml_declaration=True)
+          else:
+              with open(strings_path, "w", encoding="utf-8") as f:
+                  f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">VISION</string>\n</resources>\n')
+          EOF
+
+      - name: Build Debug APK
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug --stacktrace
+          else
+            gradle assembleDebug --stacktrace
+          fi
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VISION-debug-apk
+          path: vision ai asistant/app/build/outputs/apk/debug/*.apk
