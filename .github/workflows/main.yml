@@ -95,6 +95,66 @@ jobs:
                   f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">VISION</string>\n</resources>\n')
           EOF
 
+      - name: Align Java and Kotlin JVM target to 17
+        working-directory: ${{ steps.locate.outputs.project_dir }}
+        run: |
+          python3 - << 'EOF'
+          import os, re
+
+          # 1. Ensure gradle.properties has jvmTarget=17 if needed
+          gp_path = "gradle.properties"
+          gp_content = ""
+          if os.path.exists(gp_path):
+              with open(gp_path, "r", encoding="utf-8", errors="ignore") as f:
+                  gp_content = f.read()
+
+          # 2. Update app/build.gradle.kts or app/build.gradle
+          for gradle_file in ["app/build.gradle.kts", "app/build.gradle"]:
+              if os.path.exists(gradle_file):
+                  with open(gradle_file, "r", encoding="utf-8", errors="ignore") as f:
+                      text = f.read()
+
+                  # Replace VERSION_1_8 or "1.8" or '1.8' with 17 / "17"
+                  text = re.sub(r'JavaVersion\.VERSION_1_8', 'JavaVersion.VERSION_17', text)
+                  text = re.sub(r'jvmTarget\s*=\s*["\']1\.8["\']', 'jvmTarget = "17"', text)
+                  text = re.sub(r'jvmTarget\s+["\']1\.8["\']', 'jvmTarget "17"', text)
+
+                  # Ensure compileOptions exists with Java 17
+                  if "compileOptions" not in text:
+                      block = """
+android {
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+"""
+                      if "android {" in text:
+                          text = re.sub(
+                              r'android\s*\{',
+                              'android {\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = "17"\n    }',
+                              text,
+                              count=1
+                          )
+                      else:
+                          text += "\n" + block
+                  else:
+                      if "kotlinOptions" not in text:
+                          text = re.sub(
+                              r'compileOptions\s*\{.*?\n\s*\}',
+                              lambda m: m.group(0) + '\n    kotlinOptions {\n        jvmTarget = "17"\n    }',
+                              text,
+                              count=1,
+                              flags=re.DOTALL
+                          )
+
+                  with open(gradle_file, "w", encoding="utf-8") as f:
+                      f.write(text)
+          EOF
+
       - name: Build Debug APK
         working-directory: ${{ steps.locate.outputs.project_dir }}
         run: |
